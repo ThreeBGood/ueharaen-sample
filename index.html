@@ -129,11 +129,11 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:1
 .rep .v{text-align:right;font-size:14px;white-space:nowrap}
 .rep .meter{margin:0}
 .rep.low .meter i{background:var(--r)}
-.mnav{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:12px}.mnav h2{margin:0}
+.mnav{display:flex;align-items:center;gap:8px;margin-bottom:12px}.mnav h2{margin:0;flex:1;text-align:center;font-size:clamp(16px,2.4vw,22px)}.mb{flex:none;min-width:44px;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-weight:700}.mb.now{padding:0 10px;font-size:14px}
 .big{font-size:clamp(28px,4vw,44px);font-weight:900;line-height:1.1;color:var(--g)}
 </style>
 <section class="view" id="kaigi">
-  <div class="mnav"><button class="btn ghost" id="mPrev" aria-label="前の月">◀ 前の月</button><h2 id="kTitle">今月の進み具合</h2><button class="btn ghost" id="mNext" aria-label="次の月">次の月 ▶</button><button class="btn ghost" id="mNow">今月</button></div>
+  <div class="mnav"><button class="mb" id="mPrev" aria-label="前の月">◀</button><h2 id="kTitle">今月の進み具合</h2><button class="mb" id="mNext" aria-label="次の月">▶</button><button class="mb now" id="mNow">今月</button></div>
   <div class="kpis" id="kpis"></div>
   <div class="grid2" style="margin-top:22px">
     <div class="card"><h3>担当別の進捗</h3><div id="reps"></div><p class="sm">赤は、今日までの目安に届いていない担当です。</p></div>
@@ -230,7 +230,7 @@ const drawKaigi=()=>{
  const target=S.reps.reduce((a,r)=>a+r.t,0);
  const act=ML.reduce((a,l)=>a+(+l.sales||0),0);
  const land=el?act/el*dim:0;
- $('kTitle').textContent=ym===cur?`${Y}年${M}月の進み具合（${el}日時点）`:ym<cur?`${Y}年${M}月の結果`:`${Y}年${M}月（これから）`;
+ $('kTitle').textContent=ym===cur?`${Y}年${M}月（${el}日時点）`:ym<cur?`${Y}年${M}月の結果`:`${Y}年${M}月（これから）`;
  const k=[['この月の目標',man(target),''],['実績',man(act),''],['進捗率',Math.round(act/target*100)+'%',ym===cur?`今日までの目安 ${Math.round(el/dim*100)}%`:ym<cur?'確定':''],[ym<cur?'着地':'このペースの着地',el?man(land):'—',!el?'まだ始まっていません':land<target?`あと${man(target-land)}足りない`:'目標達成']];
  $('kpis').innerHTML=k.map((x,i)=>`<div class="kpi ${i===3?'main':''}"><div class="l">${x[0]}</div><div class="num">${x[1]}</div><div class="l">${x[2]}</div></div>`).join('');
  $('reps').innerHTML=S.reps.map(r=>{const a=ML.filter(l=>l.rep===r.n).reduce((s,l)=>s+(+l.sales||0),0);const p=a/r.t;const v=ML.filter(l=>l.rep===r.n).length;
