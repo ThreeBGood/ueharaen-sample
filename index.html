@@ -23,7 +23,6 @@ button{cursor:pointer}
 .wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,14px)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 </head>
 <body>
 <style>
@@ -115,7 +114,7 @@ textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:1
   </div>
   <h2 style="margin-top:28px">最近の日報</h2>
   <ul class="list" id="recent"></ul>
-  <p class="note">表示しているのは説明用のサンプルデータです（担当者名・取引先名は架空）。入力した日報は全員の画面に反映されます。</p>
+  <p class="note">表示しているのは説明用のサンプルデータです（担当者名・取引先名は架空）。入力した日報はスプレッドシートに保存され、全員の画面に反映されます。</p>
 </section>
 
 <style>
@@ -176,15 +175,10 @@ const $=id=>document.getElementById(id);
 const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const man=v=>v>=10000?(v/10000).toFixed(2).replace(/\.?0+$/,'')+'億円':Math.round(v).toLocaleString()+'万円';
 
-const SB_URL='https://iafpwmxqygreusornemg.supabase.co';
-const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlhZnB3bXhxeWdyZXVzb3JuZW1nIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM4NTQyNTYsImV4cCI6MjEwOTQzMDI1Nn0.KS6ZqsYJ-P2pzDyS8HmvOPijCRu2HTKm8rafp_yIh4Y';
-const sb=supabase.createClient(SB_URL,SB_KEY);
+const API='https://script.google.com/macros/s/AKfycbzBPePiWAfoOrWoLbkaBXjr8wYUB7HoDpz9HByRESnXQZaV1E82CE7pnmh37x4ve1Gw/exec';
+const api=(fn,...args)=>fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args})}).then(r=>r.json()).then(j=>{if(j.error)throw j;return j.ok});
 let S={reps:[],custs:[],logs:[]};
-const load=async()=>{
- const [r,c,l]=await Promise.all([sb.from('navi_reps').select('*').order('sort'),sb.from('navi_customers').select('*').order('id'),sb.from('navi_logs').select('*').order('d')]);
- if(r.error||c.error||l.error)throw (r.error||c.error||l.error);
- S={reps:r.data,custs:c.data,logs:l.data.map(x=>({...x,nd:x.nd||'',sales:+x.sales||0,up:+x.up||0}))};
-};
+const load=async()=>{const r=await api('getAll');S={reps:r.reps,custs:r.custs,logs:r.logs.map(x=>({...x,sales:+x.sales||0,up:+x.up||0,feel:+x.feel||3}))}};
 const save=()=>{};
 /* tabs */
 const show=v=>{document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id===v));document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));if(v==='kaigi')drawKaigi();if(v==='karte')drawKarte()};
@@ -205,15 +199,15 @@ const drawRecent=()=>{
  $('recent').innerHTML=L.map(l=>`<li><button class="x" data-id="${l.id}">削除</button><b>${esc(l.d.slice(5).replace('-','/'))}　${esc(l.c)}</b>　<span class="sm">${esc(l.rep)}</span><br>
  <span class="tag">${esc(l.type)}</span><span class="tag">${esc(l.topic)}</span><span class="tag y">感触 ${esc(l.feel)}</span>${l.boss&&l.boss!=='該当なし'?`<span class="tag ${l.boss==='上長の判断待ち'?'r':''}">${esc(l.boss)}</span>`:''}${l.up?`<span class="tag y">+${esc(l.up)}円</span>`:''}
  ${l.obj?`<div class="sm">断り文句：「${esc(l.obj)}」</div>`:''}${l.next?`<div class="sm">次の一手：${esc(l.next)}${l.nd?'（'+esc(l.nd.slice(5).replace('-','/'))+'まで）':''}</div>`:''}</li>`).join('');
- $('recent').querySelectorAll('.x').forEach(b=>b.onclick=()=>{sb.from('navi_logs').delete().eq('id',b.dataset.id).then(({error})=>{if(error)return;S.logs=S.logs.filter(l=>l.id!=b.dataset.id);drawRecent()})});
+ $('recent').querySelectorAll('.x').forEach(b=>b.onclick=()=>{api('deleteLog',b.dataset.id).then(()=>{S.logs=S.logs.filter(l=>l.id!=b.dataset.id);drawRecent()})});
 };
 
 $('form').addEventListener('submit',async e=>{
  e.preventDefault();
  const row={d:$('fDate').value,rep:$('me').value,c:$('fCust').value,type:$('fType').value,topic:$('fTopic').value,feel,sales:+$('fSales').value||0,up:+$('fUp').value||0,boss:$('fBoss').value,obj:$('fObj').value.trim(),next:$('fNext').value.trim(),nd:$('fNextDate').value||null,memo:$('fMemo').value.trim()};
- const {data,error}=await sb.from('navi_logs').insert(row).select().single();
- if(error){$('savemsg').textContent='保存できませんでした。もう一度押してください。';return}
- S.logs.push({...data,nd:data.nd||'',sales:+data.sales||0,up:+data.up||0});
+ row.nd=row.nd||'';let data;
+ try{data=await api('addLog',row)}catch(e){$('savemsg').textContent='保存できませんでした。もう一度押してください。';return}
+ S.logs.push({...data,sales:+data.sales||0,up:+data.up||0});
  save();drawRecent();resetForm();$('said').value='';
  $('savemsg').textContent='保存しました。会議画面にもすぐ反映されます。';setTimeout(()=>$('savemsg').textContent='',4000);
 });
@@ -258,16 +252,16 @@ const drawKarte=()=>{
   <div class="sm">バイヤー：${esc(c.b||'未登録')}　上長：${esc(c.boss||'未登録')}</div>
   <label class="sm" style="display:block;margin-top:6px">好み・注意点<input data-i="${i}" class="memo" value="${esc(c.m)}" style="width:100%;min-height:40px;border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:var(--card)"></label>
   <div class="sm">最終訪問：${l?esc(l.d.slice(5).replace('-','/'))+'（'+esc(l.rep)+'・'+esc(l.topic)+'）':'記録なし'}</div></li>`}).join('');
- $('custs').querySelectorAll('.memo').forEach(inp=>inp.onchange=()=>{const c=S.custs[+inp.dataset.i];c.m=inp.value;sb.from('navi_customers').update({m:c.m}).eq('id',c.id).then(()=>{})});
+ $('custs').querySelectorAll('.memo').forEach(inp=>inp.onchange=()=>{const c=S.custs[+inp.dataset.i];c.m=inp.value;api('updateMemo',c.id,c.m).catch(()=>{})});
 };
-$('cForm').addEventListener('submit',async e=>{e.preventDefault();const row={n:$('cName').value.trim(),k:$('cKind').value,a:$('cArea').value.trim(),b:$('cBuyer').value.trim(),boss:$('cBoss').value.trim(),bags:+$('cBags').value||0,m:$('cMemo').value.trim()};const {data,error}=await sb.from('navi_customers').insert(row).select().single();if(error)return;S.custs.push(data);$('cForm').reset();fillSelects();drawKarte()});
+$('cForm').addEventListener('submit',async e=>{e.preventDefault();const row={n:$('cName').value.trim(),k:$('cKind').value,a:$('cArea').value.trim(),b:$('cBuyer').value.trim(),boss:$('cBoss').value.trim(),bags:+$('cBags').value||0,m:$('cMemo').value.trim()};let data;try{data=await api('addCustomer',row)}catch(e){return}S.custs.push(data);$('cForm').reset();fillSelects();drawKarte()});
 
 resetForm();
 load().then(()=>{fillSelects();drawRecent();const h=location.hash.slice(1);if($(h)&&h!=='nippo')show(h)}).catch(()=>{$('recent').innerHTML='<li>データを読み込めませんでした。通信を確認して、ページを開き直してください。</li>'});
 
 /* 音声入力とAI整理 */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,listening=false;
-if(SR){$('mic').hidden=false}else{$('micNote').textContent='このブラウザは音声入力に対応していません。Chromeで開くか、下の欄に入力してください。'}
+if(SR){$('mic').hidden=false}else{$('micNote').textContent='スマホのキーボードのマイクで、下の欄に話して入力してください。'}
 $('mic').onclick=()=>{
  if(listening){rec&&rec.stop();return}
  rec=new SR();rec.lang='ja-JP';rec.interimResults=true;rec.continuous=true;
@@ -275,15 +269,15 @@ $('mic').onclick=()=>{
   if(fin)$('said').value=($('said').value+' '+fin).trim();$('micNote').textContent=part?'聞き取り中：'+part:'聞き取り中…'};
  rec.onstart=()=>{listening=true;$('mic').classList.add('live');$('mic').innerHTML='止める'};
  rec.onend=()=>{listening=false;$('mic').classList.remove('live');$('mic').innerHTML='話して<br>日報';$('micNote').textContent='話し終えたら「AIで日報に整える」を押してください。'};
- rec.onerror=ev=>{if(ev.error==='not-allowed')$('micNote').textContent='マイクの使用が許可されていません。ブラウザの設定で許可してください。'};
+ rec.onerror=ev=>{if(ev.error==='not-allowed'||ev.error==='service-not-allowed'){$('micNote').textContent='マイクの使用が許可されていません。ブラウザの設定で、このページのマイクを許可してください。'}};
  try{rec.start()}catch(e){}
 };
 $('ai').onclick=async()=>{
  const t=$('said').value.trim();if(!t){$('aimsg').textContent='先に話すか、入力してください。';return}
  $('aimsg').textContent='AIが日報に整えています…';$('ai').disabled=true;
  try{
-  const {data:r,error}=await sb.functions.invoke('navi-parse',{body:{text:t,customers:S.custs.map(c=>c.n),today:ymd(new Date())}});
-  if(error||!r||r.error)throw error||r;
+  const r=await api('parse',t,ymd(new Date()));
+  if(!r||r.error)throw r;
   const set=(id,v)=>{if(v!==undefined&&v!==null&&v!=='')$(id).value=v};
   if(r.customer&&S.custs.some(c=>c.n===r.customer))$('fCust').value=r.customer;
   set('fType',r.type);set('fTopic',r.topic);set('fSales',r.sales||'');set('fUp',r.up||'');set('fBoss',r.boss);set('fObj',r.objection);set('fNext',r.next);set('fNextDate',r.nextDate);set('fMemo',r.memo);

@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>上原園 営業ナビ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 現場の営業手帳。迷わず押せて、会議ではそのまま見せられる
+   IDEA: もやし工場の出荷伝票＋営業日報ボード
+   PICTURE: 大きなマイクボタンと、月6億円の進捗メーター
+   COLOUR/TYPE: 深い若草（育つもの）＋白、アクセントは黄。Zen Kaku Gothic New＋Noto Sans JP
+   LAYOUT: 上に帯、3つのタブ。スマホは1列、PCは2列 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1a13);--ink:light-dark(#1b241e,#e8efe9);--mut:light-dark(#5d6b61,#9fb0a4);--line:light-dark(#dfe7e1,#2a3a2f);--card:light-dark(#f3f7f4,#16241b);--g:#1f6b3a;--g2:light-dark(#e3f0e7,#1c3324);--y:#f5b800;--y2:light-dark(#fff4cc,#3a3112);--r:#c9302c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Zen Kaku Gothic New","Noto Sans JP",sans-serif}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,14px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+</head>
+<body>
+<style>
+.top{background:var(--g);color:#fff;padding:14px 0 0}
+.top .wrap{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
+.top h1{margin:0;font-size:24px;line-height:1.1;font-weight:900}
+.top h1 small{font-size:13px;font-weight:500;opacity:.85;margin-left:8px}
+.who{display:flex;align-items:center;gap:8px;font-size:14px}
+.who select{background:#fff;color:#1b241e;border:0;border-radius:8px;padding:8px 10px;min-height:44px}
+.tabs{display:flex;gap:4px;margin-top:12px;overflow-x:auto}
+.tabs button{flex:none;background:transparent;color:#fff;border:0;border-radius:10px 10px 0 0;padding:12px 18px;min-height:44px;font-weight:700;opacity:.8}
+.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink);opacity:1}
+.note{font-size:13px;color:var(--mut);margin:10px 0 0}
+</style>
+<header class="top">
+  <div class="wrap">
+    <h1>上原園 営業ナビ<small>試作版</small></h1>
+    <label class="who">入力する人 <select id="me"></select></label>
+  </div>
+  <div class="wrap"><nav class="tabs" role="tablist">
+    <button role="tab" data-v="nippo" aria-selected="true">日報</button>
+    <button role="tab" data-v="kaigi" aria-selected="false">会議画面</button>
+    <button role="tab" data-v="karte" aria-selected="false">取引先カルテ</button>
+  </nav></div>
+</header>
+
+<style>
+.view{display:none;padding:22px 0 48px}.view.on{display:block}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px}
+@media(max-width:860px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border-radius:16px;padding:18px}
+h2{font-size:22px;margin:0 0 10px;line-height:1.2}
+h3{font-size:17px;margin:0 0 8px}
+.mic{display:flex;gap:16px;align-items:center;background:var(--g2);border-radius:18px;padding:18px}
+.micbtn{flex:none;width:96px;height:96px;border-radius:50%;border:0;background:var(--g);color:#fff;font-weight:900;font-size:15px;box-shadow:0 6px 0 #154d29}
+.micbtn.live{background:var(--r);box-shadow:0 6px 0 #8e211e;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{transform:scale(1.05)}}
+.mic p{margin:0 0 6px}
+textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--bg);resize:vertical}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+.btn{border:0;border-radius:10px;padding:10px 16px;min-height:44px;font-weight:700;background:var(--g);color:#fff}
+.btn.y{background:var(--y);color:#1b241e}.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
+.f{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 12px}
+.f label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut);font-weight:500}
+.f .w{grid-column:1/-1}.f .fl{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut);font-weight:500}
+.f input,.f select{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg)}
+.feel{display:flex;gap:6px}.feel button{flex:1;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-weight:700}
+.feel button.on{background:var(--y);border-color:var(--y);color:#1b241e}
+@media(max-width:480px){.f{grid-template-columns:minmax(0,1fr)}}
+.msg{font-size:14px;color:var(--g);font-weight:700;min-height:1.5em;margin:8px 0 0}
+.list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.list li{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--g2);color:var(--g);margin-right:4px;white-space:nowrap}
+.tag.y{background:var(--y2);color:light-dark(#7a5b00,#f5d77a)}.tag.r{background:light-dark(#fbe9e8,#3a1715);color:var(--r)}
+.sm{font-size:13px;color:var(--mut)}
+.x{float:right;border:0;background:none;color:var(--mut);font-size:13px;min-height:32px}
+</style>
+<main class="wrap">
+<section class="view on" id="nippo">
+  <div class="grid2">
+    <div>
+      <div class="mic">
+        <button class="micbtn" id="mic" hidden>話して<br>日報</button>
+        <div><p><b>話すだけで日報に。</b></p><p class="sm" id="micNote">「今日はさくらマートの山本さんに値上げの提案。2円で上長に確認中。感触は4」のように話してください。運転中は話すだけにして、止まってから確認・保存します。</p></div>
+      </div>
+      <textarea id="said" placeholder="話した内容がここに入ります（手入力もできます）"></textarea>
+      <div class="row"><button class="btn y" id="ai">AIで日報に整える</button><button class="btn ghost" id="clr">クリア</button></div>
+      <p class="msg" id="aimsg"></p>
+    </div>
+    <form class="card" id="form">
+      <h2>今日の日報</h2>
+      <div class="f">
+        <label>日付<input type="date" id="fDate" required></label>
+        <label>訪問先<select id="fCust"></select></label>
+        <label>訪問の種類<select id="fType"><option>ルート</option><option>新規</option><option>休眠客</option></select></label>
+        <label>商談の内容<select id="fTopic"><option>値上げ提案</option><option>新商品</option><option>売り場・POP提案</option><option>テスト導入</option><option>その他</option></select></label>
+        <div class="w fl">感触<span class="feel" id="fFeel"></span></div>
+        <label>本日の売上（万円）<input type="number" id="fSales" min="0" step="10" inputmode="numeric"></label>
+        <label>値上げ幅（1袋あたり円）<input type="number" id="fUp" min="0" step="0.5" inputmode="decimal"></label>
+        <label class="w">上長説得の状況<select id="fBoss"><option>該当なし</option><option>未着手</option><option>バイヤーは了承</option><option>上長の判断待ち</option><option>決定</option></select></label>
+        <label class="w">言われた断り文句<input id="fObj" placeholder="例：周りが上げたらね"></label>
+        <label>次の一手<input id="fNext"></label>
+        <label>期日<input type="date" id="fNextDate"></label>
+        <label class="w">メモ<textarea id="fMemo" style="min-height:64px"></textarea></label>
+      </div>
+      <div class="row"><button class="btn" type="submit">日報を保存</button></div>
+      <p class="msg" id="savemsg"></p>
+    </form>
+  </div>
+  <h2 style="margin-top:28px">最近の日報</h2>
+  <ul class="list" id="recent"></ul>
+  <p class="note">表示しているのは説明用のサンプルデータです（担当者名・取引先名は架空）。入力した日報は全員の画面に反映されます。</p>
+</section>
+
+<style>
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media(max-width:760px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{background:var(--card);border-radius:14px;padding:14px}
+.kpi .l{font-size:13px;color:var(--mut)}.kpi .num{font-size:clamp(24px,3.4vw,36px);font-weight:900;line-height:1.15;white-space:nowrap}
+.kpi.main{background:var(--g);color:#fff}.kpi.main .l{color:#d6eadb}
+.meter{height:18px;border-radius:99px;background:var(--line);overflow:hidden;margin:6px 0}
+.meter i{display:block;height:100%;background:var(--y);border-radius:99px}
+.rep{display:grid;grid-template-columns:5.5em minmax(0,1fr) 7.5em;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.rep .v{text-align:right;font-size:14px;white-space:nowrap}
+.rep .meter{margin:0}
+.rep.low .meter i{background:var(--r)}
+.big{font-size:clamp(28px,4vw,44px);font-weight:900;line-height:1.1;color:var(--g)}
+</style>
+<section class="view" id="kaigi">
+  <h2 id="kTitle">今月の進み具合</h2>
+  <div class="kpis" id="kpis"></div>
+  <div class="grid2" style="margin-top:22px">
+    <div class="card"><h3>担当別の進捗</h3><div id="reps"></div><p class="sm">赤は、今日までの目安に届いていない担当です。</p></div>
+    <div style="display:grid;gap:22px">
+      <div class="card"><h3>年間72億円に対して</h3><div class="meter"><i id="yearBar"></i></div><p class="sm" id="yearTxt"></p></div>
+      <div class="card"><h3>決まった値上げの効果（年間見込み）</h3><div class="big num" id="upEff"></div><p class="sm" id="upTxt"></p></div>
+    </div>
+  </div>
+  <div class="grid2" style="margin-top:22px">
+    <div class="card"><h3>上長の判断待ち・調整中の案件</h3><ul class="list" id="wait"></ul></div>
+    <div class="card"><h3>よく言われた断り文句</h3><ul class="list" id="objs"></ul></div>
+  </div>
+  <p class="note">サンプルデータで表示しています。目標は年72億円（現在66億円から年約9%成長、5年後に100億円）を12か月で均等に割った月6億円です。</p>
+</section>
+
+<section class="view" id="karte">
+  <h2>取引先カルテ</h2>
+  <p class="sm">バイヤーの好みや上長の名前など、今は頭の中にしかない情報をここに残します。担当が替わっても引き継げます。</p>
+  <ul class="list" id="custs" style="margin-top:12px"></ul>
+  <form class="card" id="cForm" style="margin-top:18px">
+    <h3>取引先を追加</h3>
+    <div class="f">
+      <label>店名・チェーン名<input id="cName" required></label>
+      <label>業態<select id="cKind"><option>スーパー</option><option>ドラッグストア</option><option>市場・業務用</option></select></label>
+      <label>バイヤー<input id="cBuyer"></label>
+      <label>その上長<input id="cBoss"></label>
+      <label>年間の袋数（万袋）<input type="number" id="cBags" min="0" inputmode="numeric"></label>
+      <label>エリア<input id="cArea"></label>
+      <label class="w">好み・注意点<input id="cMemo"></label>
+    </div>
+    <div class="row"><button class="btn" type="submit">追加</button></div>
+  </form>
+</section>
+</main>
+
+<script>
+{
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const man=v=>v>=10000?(v/10000).toFixed(2).replace(/\.?0+$/,'')+'億円':Math.round(v).toLocaleString()+'万円';
+
+const SB_URL='https://iafpwmxqygreusornemg.supabase.co';
+const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlhZnB3bXhxeWdyZXVzb3JuZW1nIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM4NTQyNTYsImV4cCI6MjEwOTQzMDI1Nn0.KS6ZqsYJ-P2pzDyS8HmvOPijCRu2HTKm8rafp_yIh4Y';
+const sb=supabase.createClient(SB_URL,SB_KEY);
+let S={reps:[],custs:[],logs:[]};
+const load=async()=>{
+ const [r,c,l]=await Promise.all([sb.from('navi_reps').select('*').order('sort'),sb.from('navi_customers').select('*').order('id'),sb.from('navi_logs').select('*').order('d')]);
+ if(r.error||c.error||l.error)throw (r.error||c.error||l.error);
+ S={reps:r.data,custs:c.data,logs:l.data.map(x=>({...x,nd:x.nd||'',sales:+x.sales||0,up:+x.up||0}))};
+};
+const save=()=>{};
+/* tabs */
+const show=v=>{document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id===v));document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));if(v==='kaigi')drawKaigi();if(v==='karte')drawKarte()};
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{location.hash=b.dataset.v;show(b.dataset.v)});
+window.addEventListener('hashchange',()=>{const v=location.hash.slice(1);if($(v))show(v)});
+
+/* form setup */
+const fillSelects=()=>{
+ $('me').innerHTML=S.reps.map(r=>`<option>${esc(r.n)}</option>`).join('');
+ $('fCust').innerHTML=S.custs.map(c=>`<option>${esc(c.n)}</option>`).join('');
+};
+let feel=3;
+const drawFeel=()=>{$('fFeel').innerHTML=[1,2,3,4,5].map(n=>`<button type="button" data-n="${n}" class="${n===feel?'on':''}" aria-label="感触${n}">${n}</button>`).join('');$('fFeel').querySelectorAll('button').forEach(b=>b.onclick=()=>{feel=+b.dataset.n;drawFeel()})};
+const resetForm=()=>{$('form').reset();$('fDate').value=ymd(new Date());feel=3;drawFeel()};
+
+const drawRecent=()=>{
+ const L=[...S.logs].sort((a,b)=>b.d.localeCompare(a.d)||b.id-a.id).slice(0,8);
+ $('recent').innerHTML=L.map(l=>`<li><button class="x" data-id="${l.id}">削除</button><b>${esc(l.d.slice(5).replace('-','/'))}　${esc(l.c)}</b>　<span class="sm">${esc(l.rep)}</span><br>
+ <span class="tag">${esc(l.type)}</span><span class="tag">${esc(l.topic)}</span><span class="tag y">感触 ${esc(l.feel)}</span>${l.boss&&l.boss!=='該当なし'?`<span class="tag ${l.boss==='上長の判断待ち'?'r':''}">${esc(l.boss)}</span>`:''}${l.up?`<span class="tag y">+${esc(l.up)}円</span>`:''}
+ ${l.obj?`<div class="sm">断り文句：「${esc(l.obj)}」</div>`:''}${l.next?`<div class="sm">次の一手：${esc(l.next)}${l.nd?'（'+esc(l.nd.slice(5).replace('-','/'))+'まで）':''}</div>`:''}</li>`).join('');
+ $('recent').querySelectorAll('.x').forEach(b=>b.onclick=()=>{sb.from('navi_logs').delete().eq('id',b.dataset.id).then(({error})=>{if(error)return;S.logs=S.logs.filter(l=>l.id!=b.dataset.id);drawRecent()})});
+};
+
+$('form').addEventListener('submit',async e=>{
+ e.preventDefault();
+ const row={d:$('fDate').value,rep:$('me').value,c:$('fCust').value,type:$('fType').value,topic:$('fTopic').value,feel,sales:+$('fSales').value||0,up:+$('fUp').value||0,boss:$('fBoss').value,obj:$('fObj').value.trim(),next:$('fNext').value.trim(),nd:$('fNextDate').value||null,memo:$('fMemo').value.trim()};
+ const {data,error}=await sb.from('navi_logs').insert(row).select().single();
+ if(error){$('savemsg').textContent='保存できませんでした。もう一度押してください。';return}
+ S.logs.push({...data,nd:data.nd||'',sales:+data.sales||0,up:+data.up||0});
+ save();drawRecent();resetForm();$('said').value='';
+ $('savemsg').textContent='保存しました。会議画面にもすぐ反映されます。';setTimeout(()=>$('savemsg').textContent='',4000);
+});
+$('clr').onclick=()=>{$('said').value='';$('aimsg').textContent=''};
+
+/* 会議画面 */
+const drawKaigi=()=>{
+ const today=new Date();
+ let ym=ymd(today).slice(0,7);
+ if(!S.logs.some(l=>l.d.startsWith(ym))&&S.logs.length)ym=[...S.logs].sort((a,b)=>b.d.localeCompare(a.d))[0].d.slice(0,7);
+ const [Y,M]=ym.split('-').map(Number);
+ const dim=new Date(Y,M,0).getDate();
+ const el=ym===ymd(today).slice(0,7)?today.getDate():dim;
+ const ML=S.logs.filter(l=>l.d.startsWith(ym));
+ const target=S.reps.reduce((a,r)=>a+r.t,0);
+ const act=ML.reduce((a,l)=>a+(+l.sales||0),0);
+ const land=act/el*dim;
+ $('kTitle').textContent=`${M}月の進み具合（${el}日時点）`;
+ const k=[['今月の目標',man(target),''],['実績',man(act),''],['進捗率',Math.round(act/target*100)+'%',`今日までの目安 ${Math.round(el/dim*100)}%`],['このペースの着地',man(land),land<target?`あと${man(target-land)}足りない`:'目標達成ペース']];
+ $('kpis').innerHTML=k.map((x,i)=>`<div class="kpi ${i===3?'main':''}"><div class="l">${x[0]}</div><div class="num">${x[1]}</div><div class="l">${x[2]}</div></div>`).join('');
+ $('reps').innerHTML=S.reps.map(r=>{const a=ML.filter(l=>l.rep===r.n).reduce((s,l)=>s+(+l.sales||0),0);const p=a/r.t;const v=ML.filter(l=>l.rep===r.n).length;
+  return `<div class="rep ${p<el/dim*0.9?'low':''}"><b>${esc(r.n)}</b><div><div class="meter"><i style="width:${Math.min(100,p*100).toFixed(1)}%"></i></div><span class="sm">訪問${v}件</span></div><span class="v">${man(a)} / ${man(r.t)}</span></div>`}).join('');
+ const yearAct=S.logs.reduce((a,l)=>a+(+l.sales||0),0);
+ $('yearBar').style.width=Math.max(0.5,yearAct/720000*100)+'%';
+ $('yearTxt').textContent=`累計 ${man(yearAct)}（${(yearAct/720000*100).toFixed(1)}%）。月6億円ずつ積み上げて72億円。`;
+ const dec=S.logs.filter(l=>l.boss==='決定'&&l.up>0);
+ const eff=dec.reduce((a,l)=>{const c=S.custs.find(x=>x.n===l.c);return a+l.up*(c?+c.bags:0)},0);
+ $('upEff').textContent='＋'+man(eff);
+ $('upTxt').textContent=`決まった値上げ ${dec.length}件（値上げ幅 × 取引先の年間袋数）。参考：全体で1袋1円上がると、年間約2億円。`;
+ const last={};[...S.logs].sort((a,b)=>a.d.localeCompare(b.d)||a.id-b.id).forEach(l=>{if(l.boss&&l.boss!=='該当なし')last[l.c]=l});
+ const W=Object.values(last).filter(l=>l.boss==='上長の判断待ち'||l.boss==='バイヤーは了承');
+ $('wait').innerHTML=W.length?W.map(l=>{const c=S.custs.find(x=>x.n===l.c)||{};return `<li><b>${esc(l.c)}</b>　<span class="tag ${l.boss==='上長の判断待ち'?'r':'y'}">${esc(l.boss)}</span>${l.up?`<span class="tag y">+${esc(l.up)}円</span>`:''}<div class="sm">担当 ${esc(l.rep)}／上長 ${esc(c.boss||'未登録')}／次：${esc(l.next||'未定')}</div></li>`}).join(''):'<li class="sm">いまはありません</li>';
+ const cnt={};S.logs.forEach(l=>{if(l.obj)cnt[l.obj]=(cnt[l.obj]||0)+1});
+ const O=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,5);
+ $('objs').innerHTML=O.length?O.map(([o,n])=>`<li>「${esc(o)}」<span class="tag" style="float:right">${n}回</span></li>`).join(''):'<li class="sm">まだ記録がありません</li>';
+};
+
+/* カルテ */
+const drawKarte=()=>{
+ $('custs').innerHTML=S.custs.map((c,i)=>{const L=S.logs.filter(l=>l.c===c.n).sort((a,b)=>b.d.localeCompare(a.d));const l=L[0];
+  return `<li><b>${esc(c.n)}</b>　<span class="tag">${esc(c.k)}</span><span class="tag">${esc(c.a||'')}</span>${+c.bags?`<span class="tag y">年${esc(c.bags)}万袋</span>`:''}
+  <div class="sm">バイヤー：${esc(c.b||'未登録')}　上長：${esc(c.boss||'未登録')}</div>
+  <label class="sm" style="display:block;margin-top:6px">好み・注意点<input data-i="${i}" class="memo" value="${esc(c.m)}" style="width:100%;min-height:40px;border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:var(--card)"></label>
+  <div class="sm">最終訪問：${l?esc(l.d.slice(5).replace('-','/'))+'（'+esc(l.rep)+'・'+esc(l.topic)+'）':'記録なし'}</div></li>`}).join('');
+ $('custs').querySelectorAll('.memo').forEach(inp=>inp.onchange=()=>{const c=S.custs[+inp.dataset.i];c.m=inp.value;sb.from('navi_customers').update({m:c.m}).eq('id',c.id).then(()=>{})});
+};
+$('cForm').addEventListener('submit',async e=>{e.preventDefault();const row={n:$('cName').value.trim(),k:$('cKind').value,a:$('cArea').value.trim(),b:$('cBuyer').value.trim(),boss:$('cBoss').value.trim(),bags:+$('cBags').value||0,m:$('cMemo').value.trim()};const {data,error}=await sb.from('navi_customers').insert(row).select().single();if(error)return;S.custs.push(data);$('cForm').reset();fillSelects();drawKarte()});
+
+resetForm();
+load().then(()=>{fillSelects();drawRecent();const h=location.hash.slice(1);if($(h)&&h!=='nippo')show(h)}).catch(()=>{$('recent').innerHTML='<li>データを読み込めませんでした。通信を確認して、ページを開き直してください。</li>'});
+
+/* 音声入力とAI整理 */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,listening=false;
+if(SR){$('mic').hidden=false}else{$('micNote').textContent='このブラウザは音声入力に対応していません。Chromeで開くか、下の欄に入力してください。'}
+$('mic').onclick=()=>{
+ if(listening){rec&&rec.stop();return}
+ rec=new SR();rec.lang='ja-JP';rec.interimResults=true;rec.continuous=true;
+ rec.onresult=ev=>{let fin='',part='';for(let i=ev.resultIndex;i<ev.results.length;i++){const t=ev.results[i][0].transcript;if(ev.results[i].isFinal)fin+=t;else part+=t}
+  if(fin)$('said').value=($('said').value+' '+fin).trim();$('micNote').textContent=part?'聞き取り中：'+part:'聞き取り中…'};
+ rec.onstart=()=>{listening=true;$('mic').classList.add('live');$('mic').innerHTML='止める'};
+ rec.onend=()=>{listening=false;$('mic').classList.remove('live');$('mic').innerHTML='話して<br>日報';$('micNote').textContent='話し終えたら「AIで日報に整える」を押してください。'};
+ rec.onerror=ev=>{if(ev.error==='not-allowed')$('micNote').textContent='マイクの使用が許可されていません。ブラウザの設定で許可してください。'};
+ try{rec.start()}catch(e){}
+};
+$('ai').onclick=async()=>{
+ const t=$('said').value.trim();if(!t){$('aimsg').textContent='先に話すか、入力してください。';return}
+ $('aimsg').textContent='AIが日報に整えています…';$('ai').disabled=true;
+ try{
+  const {data:r,error}=await sb.functions.invoke('navi-parse',{body:{text:t,customers:S.custs.map(c=>c.n),today:ymd(new Date())}});
+  if(error||!r||r.error)throw error||r;
+  const set=(id,v)=>{if(v!==undefined&&v!==null&&v!=='')$(id).value=v};
+  if(r.customer&&S.custs.some(c=>c.n===r.customer))$('fCust').value=r.customer;
+  set('fType',r.type);set('fTopic',r.topic);set('fSales',r.sales||'');set('fUp',r.up||'');set('fBoss',r.boss);set('fObj',r.objection);set('fNext',r.next);set('fNextDate',r.nextDate);set('fMemo',r.memo);
+  if(r.feel){feel=Math.min(5,Math.max(1,Math.round(+r.feel)||3));drawFeel()}
+  $('aimsg').textContent='日報に入れました。内容を確認して「日報を保存」を押してください。';
+ }catch(err){$('aimsg').textContent='うまく整えられませんでした。少し待ってもう一度押すか、手で入力してください。'}
+ finally{$('ai').disabled=false}
+};
+}
+</script>
+</body>
+</html>
